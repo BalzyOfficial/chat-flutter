@@ -1,0 +1,16 @@
+name: chat
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ^3.5.0
+dependencies:
+  flutter: {sdk: flutter}
+  supabase_flutter: ^2.8.0
+  image_picker: ^1.1.0
+  flutter_webrtc: ^1.0.0
+  flutter_local_notifications: ^19.0.0
+  record: ^6.0.0
+  audioplayers: ^6.0.0
+  video_player: ^2.9.0
+flutter:
+  uses-material-design: true
