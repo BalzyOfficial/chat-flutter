@@ -1,4 +1,4 @@
-name: Ekstrak ZIP dan Build APK
+name: Build And Ekstrak
 on:
   push:
     paths: ['**.zip']
@@ -39,7 +39,7 @@ jobs:
           [ -n "$P" ] || { echo "pubspec.yaml tidak ada di dalam zip"; exit 1; }
           SRC=$(dirname "$P")
           OUT="$RUNNER_TEMP/out"
-          flutter create --platforms=android --org app.obrol --project-name baru "$OUT"
+          flutter create --platforms=android --org app.obrol --project-name chat "$OUT"
           cp -r "$SRC/lib" "$SRC/pubspec.yaml" "$OUT/"
           cp -r "$SRC/res/." "$OUT/android/app/src/main/res/"
           rm -rf "$OUT/test"
@@ -52,6 +52,7 @@ jobs:
           printf '\nandroid {\n    compileOptions {\n        isCoreLibraryDesugaringEnabled = true\n    }\n}\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n' >> "$OUT/android/app/build.gradle.kts"
           if [ -n "$CONFIG" ]; then echo "$CONFIG" > "$OUT/config.json"; else cp "$SRC/APP_CONFIG.json" "$OUT/config.json"; fi
           if grep -q '"ISI:' "$OUT/config.json"; then echo "APP_CONFIG belum lengkap"; exit 1; fi
+          mkdir -p ~/.android && cp "$SRC/debug.keystore" ~/.android/debug.keystore
           cd "$OUT"
           flutter pub get
           flutter build apk --release --dart-define-from-file=config.json --split-per-abi --target-platform android-arm,android-arm64
