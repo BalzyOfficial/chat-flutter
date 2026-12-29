@@ -45,17 +45,20 @@ jobs:
           rm -rf "$OUT/test"
           M="$OUT/android/app/src/main/AndroidManifest.xml"
           sed -i 's/android:label="[^"]*"/android:label="Obrol"/' "$M"
-          for p in INTERNET CAMERA RECORD_AUDIO MODIFY_AUDIO_SETTINGS ACCESS_NETWORK_STATE; do
+          for p in INTERNET CAMERA RECORD_AUDIO MODIFY_AUDIO_SETTINGS ACCESS_NETWORK_STATE POST_NOTIFICATIONS; do
             sed -i "/<application/i <uses-permission android:name=\"android.permission.$p\"/>" "$M"
           done
           sed -i 's/flutter\.minSdkVersion/24/' "$OUT"/android/app/build.gradle*
+          printf '\nandroid {\n    compileOptions {\n        isCoreLibraryDesugaringEnabled = true\n    }\n}\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n' >> "$OUT/android/app/build.gradle.kts"
           if [ -n "$CONFIG" ]; then echo "$CONFIG" > "$OUT/config.json"; else cp "$SRC/APP_CONFIG.json" "$OUT/config.json"; fi
           if grep -q '"ISI:' "$OUT/config.json"; then echo "APP_CONFIG belum lengkap"; exit 1; fi
           cd "$OUT"
           flutter pub get
-          flutter build apk --release --dart-define-from-file=config.json
-          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/Obrol.apk"
+          flutter build apk --release --dart-define-from-file=config.json --split-per-abi --target-platform android-arm,android-arm64
+          mkdir "$RUNNER_TEMP/apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$RUNNER_TEMP/apk/Obrol-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "$RUNNER_TEMP/apk/Obrol-arm32.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: Obrol-apk
-          path: ${{ runner.temp }}/Obrol.apk
+          path: ${{ runner.temp }}/apk
