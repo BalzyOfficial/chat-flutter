@@ -1,0 +1,61 @@
+name: Ekstrak ZIP dan Build APK
+on:
+  push:
+    paths: ['**.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ekstrak ZIP
+        run: |
+          shopt -s nullglob
+          zips=(*.zip)
+          [ ${#zips[@]} -gt 0 ] || { echo "Tidak ada file zip di root repo"; exit 1; }
+          mkdir "$RUNNER_TEMP/x"
+          for z in "${zips[@]}"; do unzip -oq "$z" -d "$RUNNER_TEMP/x"; done
+          # kunci admin dan folder .github tidak ikut di-commit
+          find "$RUNNER_TEMP/x" -name '*firebase-adminsdk*.json' -delete
+          find "$RUNNER_TEMP/x" -type d -name .github -prune -exec rm -rf {} +
+          cp -r "$RUNNER_TEMP/x/." .
+      - name: Commit hasil ekstrak
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A
+          git diff --cached --quiet || { git commit -m "Ekstrak zip"; git push; }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - name: Build APK
+        env:
+          CONFIG: ${{ secrets.APP_CONFIG }}
+        run: |
+          P=$(find "$RUNNER_TEMP/x" -name pubspec.yaml | head -n 1)
+          [ -n "$P" ] || { echo "pubspec.yaml tidak ada di dalam zip"; exit 1; }
+          SRC=$(dirname "$P")
+          OUT="$RUNNER_TEMP/out"
+          flutter create --platforms=android --org app.obrol --project-name baru "$OUT"
+          cp -r "$SRC/lib" "$SRC/pubspec.yaml" "$OUT/"
+          cp -r "$SRC/res/." "$OUT/android/app/src/main/res/"
+          rm -rf "$OUT/test"
+          M="$OUT/android/app/src/main/AndroidManifest.xml"
+          sed -i 's/android:label="[^"]*"/android:label="Obrol"/' "$M"
+          for p in INTERNET CAMERA RECORD_AUDIO MODIFY_AUDIO_SETTINGS ACCESS_NETWORK_STATE; do
+            sed -i "/<application/i <uses-permission android:name=\"android.permission.$p\"/>" "$M"
+          done
+          sed -i 's/flutter\.minSdkVersion/24/' "$OUT"/android/app/build.gradle*
+          if [ -n "$CONFIG" ]; then echo "$CONFIG" > "$OUT/config.json"; else cp "$SRC/APP_CONFIG.json" "$OUT/config.json"; fi
+          if grep -q '"ISI:' "$OUT/config.json"; then echo "APP_CONFIG belum lengkap"; exit 1; fi
+          cd "$OUT"
+          flutter pub get
+          flutter build apk --release --dart-define-from-file=config.json
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/Obrol.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Obrol-apk
+          path: ${{ runner.temp }}/Obrol.apk
